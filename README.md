@@ -18,6 +18,14 @@ cargo run
 
 ## Run (Docker)
 
+Dependencies are vendored for reproducible offline builds. One-time setup:
+
+```sh
+cargo vendor vendor > .cargo/config.toml
+```
+
+Then:
+
 ```sh
 docker build -t penna-webapp .
 docker run --rm -p 8080:8080 -v penna-data:/data penna-webapp

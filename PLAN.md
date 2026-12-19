@@ -46,6 +46,13 @@ browser ──HTML/htmx──▶ axum server ──in-process──▶ penna eng
 - [ ] Backup story (the journal is a git repo — push = backup).
 
 ## Open questions (owner)
-- Auth: none (LAN/trusted) vs single shared token vs per-user?
-- Single journal or multiple per instance? (v0 assumption: single)
-- Editor component: CodeMirror 6 vs plain textarea + live preview?
+- ~~Auth~~ → **decided**: single shared token via `PENNA_WEBAPP_TOKEN` (same
+  personal-access token the GNOME app stores for the git remote).
+- ~~Single vs multi journal~~ → **decided**: one journal (`/data/journal`);
+  same user accessing from other devices.
+- ~~Editor component~~ → **decided**: CodeMirror 6 with WYSIWYG-style live
+  rendering (markers hidden, bold/italic/headings rendered — same styled-
+  source philosophy as the GNOME app).
+- Sync credentials on a headless server: no secret service (D-Bus) available
+  in Docker, so the git remote URL (with embedded token) or a mounted SSH
+  key must come from the environment.

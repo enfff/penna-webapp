@@ -13,3 +13,7 @@
 # Local environment files
 .env
 .env.*
+
+# Vendored deps + offline cargo config (regenerate: cargo vendor vendor > .cargo/config.toml)
+/vendor/
+/.cargo/
