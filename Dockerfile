@@ -6,28 +6,33 @@
 # /data/journal — mount a volume at /data to persist notes.
 #
 # Dependencies are VENDORED (see vendor/ + .cargo/config.toml): the build
-# runs fully offline, no container networking needed. Regenerate with
-# `cargo vendor vendor > .cargo/config.toml` after changing dependencies.
+# runs fully offline (`--network=none`), no container networking needed.
+# Regenerate with `cargo vendor vendor > .cargo/config.toml` after
+# changing dependencies.
 #
-# Build notes:
-# - penna-engine vendors libgit2, which needs a C toolchain (in rust:1).
-# - git remotes over https need ca-certificates (+ the token supplied via
-#   PENNA_WEBAPP_TOKEN / remote URL at runtime).
+# libdbus (pulled in by the engine's keyring crate) is statically linked
+# via libdbus-sys's `vendored` feature — no system dbus needed at build
+# or runtime.
 
 FROM rust:1 AS build
 WORKDIR /build
-COPY Cargo.toml Cargo.lock .cargo/config.toml .cargo/
+COPY Cargo.toml Cargo.lock ./
+COPY .cargo/config.toml .cargo/config.toml
 COPY src src
 COPY vendor vendor
 RUN cargo build --release --offline
 
-FROM debian:bookworm-slim
-RUN apt-get update \
- && apt-get install -y --no-install-recommends \
-      ca-certificates libssl3 libdbus-1-3 zlib1g \
- && rm -rf /var/lib/apt/lists/* \
- && useradd --system --home /data penna
+# Stage the exact runtime library set the binary needs (plus CA certs for
+# https git remotes) so the runtime image needs no apt/network.
+RUN mkdir -p /runtime-root/etc/ssl/certs \
+ && ldd /build/target/release/penna-webapp \
+    | awk '{ if ($3 ~ /^\//) print $3; else if ($1 ~ /^\//) print $1 }' \
+    | sort -u \
+    | xargs -I{} cp --parents {} /runtime-root/ \
+ && cp /etc/ssl/certs/ca-certificates.crt /runtime-root/etc/ssl/certs/
 
+FROM debian:bookworm-slim
+COPY --from=build /runtime-root/ /
 COPY --from=build /build/target/release/penna-webapp /usr/local/bin/penna-webapp
 
 ENV PENNA_WEBAPP_ADDR=0.0.0.0:8080
@@ -35,5 +40,4 @@ ENV PENNA_WEBAPP_JOURNAL=/data/journal
 VOLUME /data
 EXPOSE 8080
 
-USER penna
 ENTRYPOINT ["/usr/local/bin/penna-webapp"]
