@@ -17,3 +17,6 @@
 # Vendored deps + offline cargo config (regenerate: cargo vendor vendor > .cargo/config.toml)
 /vendor/
 /.cargo/
+
+# Local dev journal (created by cargo run)
+/journal/

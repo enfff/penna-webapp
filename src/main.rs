@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use axum::extract::{Path, State};
 use axum::http::{header::AUTHORIZATION, StatusCode};
 use axum::middleware::Next;
-use axum::response::Response;
+use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use serde::Deserialize;
@@ -57,6 +57,9 @@ async fn main() {
 
     let app = Router::new()
         .route("/", get(index))
+        .route("/static/app.js", get(app_js))
+        .route("/static/style.css", get(style_css))
+        .route("/static/editor.js", get(editor_js))
         .route("/healthz", get(health))
         .nest("/api", api)
         .with_state(state);
@@ -68,8 +71,32 @@ async fn main() {
     axum::serve(listener, app).await.unwrap();
 }
 
-async fn index() -> &'static str {
-    "penna-webapp"
+async fn index() -> impl IntoResponse {
+    Html(include_str!("../static/index.html"))
+}
+
+async fn app_js() -> impl IntoResponse {
+    js(include_str!("../static/app.js"))
+}
+
+async fn style_css() -> impl IntoResponse {
+    css(include_str!("../static/style.css"))
+}
+
+async fn editor_js() -> impl IntoResponse {
+    js(include_str!("../static/editor.js"))
+}
+
+fn js(body: &'static str) -> Response {
+    (
+        [(axum::http::header::CONTENT_TYPE, "application/javascript")],
+        body,
+    )
+        .into_response()
+}
+
+fn css(body: &'static str) -> Response {
+    ([(axum::http::header::CONTENT_TYPE, "text/css")], body).into_response()
 }
 
 async fn health() -> &'static str {

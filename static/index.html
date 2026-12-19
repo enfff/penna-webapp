@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diary</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div id="list-view" class="view">
+    <header class="topbar">
+      <h1>Diary</h1>
+      <button id="new-btn" class="btn" title="New note">＋</button>
+    </header>
+    <input id="search" type="search" placeholder="Search title and tags" autocomplete="off">
+    <ul id="notes" class="notes"></ul>
+    <div id="empty" class="empty hidden">No notes yet</div>
+  </div>
+
+  <div id="editor-view" class="view hidden">
+    <header class="topbar">
+      <button id="back-btn" class="btn" title="Back (Esc)">←</button>
+      <span id="entry-title" class="title"></span>
+      <input id="tags-input" class="tags-input" placeholder="tags, comma, separated">
+      <button id="save-btn" class="btn primary" title="Save (Ctrl+S)">Save</button>
+    </header>
+    <div id="editor"></div>
+  </div>
+
+  <div id="token-view" class="view hidden">
+    <div class="token-card">
+      <h1>Diary</h1>
+      <p>Enter the access token to use this journal.</p>
+      <input id="token-input" type="password" placeholder="Access token" autocomplete="off">
+      <button id="token-btn" class="btn primary">Continue</button>
+    </div>
+  </div>
+
+  <script src="/static/editor.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
