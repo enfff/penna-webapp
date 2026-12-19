@@ -1,0 +1,15 @@
+# Rust build output
+/target/
+
+# Local editor state
+*.swp
+*~
+.DS_Store
+
+# Runtime data (journal lives on a volume, never in the repo)
+/data/
+*.journal
+
+# Local environment files
+.env
+.env.*

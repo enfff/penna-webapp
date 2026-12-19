@@ -1,0 +1,7 @@
+# Build context exclusions — keep images small and caches out.
+.git
+target
+data
+.env
+.env.*
+*.md
