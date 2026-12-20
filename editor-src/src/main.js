@@ -2,16 +2,13 @@
 // Markers are hidden and text styled live (bold/italic/code rendered,
 // ATX heading markers hidden with the line scaled) — the same styled-
 // source philosophy as the GNOME app's editor.
-import { EditorState } from "@codemirror/state";
 import { EditorView, ViewPlugin, Decoration, keymap } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { syntaxTree } from "@codemirror/language";
-import { RangeSetBuilder } from "@codemirror/state";
 
 function buildDecorations(view) {
-  const builder = new RangeSetBuilder();
-  const tree = syntaxTree(view.state);
+  const ranges = [];
 
   for (const { from, to } of view.visibleRanges) {
     syntaxTree(view.state).iterate({
@@ -20,49 +17,50 @@ function buildDecorations(view) {
       enter: (node) => {
         switch (node.name) {
           case "ATXHeading1":
-            builder.add(node.from, node.from, Decoration.line({ class: "md-h1" }));
+            ranges.push(Decoration.line({ class: "md-h1" }).range(node.from, node.from));
             break;
           case "ATXHeading2":
-            builder.add(node.from, node.from, Decoration.line({ class: "md-h2" }));
+            ranges.push(Decoration.line({ class: "md-h2" }).range(node.from, node.from));
             break;
           case "ATXHeading3":
-            builder.add(node.from, node.from, Decoration.line({ class: "md-h3" }));
+            ranges.push(Decoration.line({ class: "md-h3" }).range(node.from, node.from));
             break;
           case "ATXHeading4":
-            builder.add(node.from, node.from, Decoration.line({ class: "md-h4" }));
+            ranges.push(Decoration.line({ class: "md-h4" }).range(node.from, node.from));
             break;
           case "ATXHeading5":
-            builder.add(node.from, node.from, Decoration.line({ class: "md-h5" }));
+            ranges.push(Decoration.line({ class: "md-h5" }).range(node.from, node.from));
             break;
           case "ATXHeading6":
-            builder.add(node.from, node.from, Decoration.line({ class: "md-h6" }));
+            ranges.push(Decoration.line({ class: "md-h6" }).range(node.from, node.from));
             break;
           case "HeaderMark":
-            // hide the # run; the line styling carries the heading look
-            builder.add(node.from, node.to, Decoration.replace({}));
+            ranges.push(Decoration.replace({}).range(node.from, node.to));
             break;
           case "StrongEmphasis":
-            builder.add(node.from, node.to, Decoration.mark({ class: "md-strong" }));
+            ranges.push(Decoration.mark({ class: "md-strong" }).range(node.from, node.to));
             break;
           case "Emphasis":
-            builder.add(node.from, node.to, Decoration.mark({ class: "md-italic" }));
+            ranges.push(Decoration.mark({ class: "md-italic" }).range(node.from, node.to));
             break;
           case "Strikethrough":
-            builder.add(node.from, node.to, Decoration.mark({ class: "md-strike" }));
+            ranges.push(Decoration.mark({ class: "md-strike" }).range(node.from, node.to));
             break;
           case "InlineCode":
-            builder.add(node.from, node.to, Decoration.mark({ class: "md-code" }));
+            ranges.push(Decoration.mark({ class: "md-code" }).range(node.from, node.to));
             break;
           case "EmphasisMark":
           case "StrikethroughMark":
           case "CodeMark":
-            builder.add(node.from, node.to, Decoration.replace({}));
+            ranges.push(Decoration.replace({}).range(node.from, node.to));
             break;
         }
       },
     });
   }
-  return builder.finish();
+  // sort=true: tree iteration can emit same-position ranges whose start
+  // sides order differently than RangeSetBuilder requires.
+  return Decoration.set(ranges, true);
 }
 
 const wysiwyg = ViewPlugin.fromClass(
