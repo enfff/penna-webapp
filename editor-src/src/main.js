@@ -106,3 +106,7 @@ export function setDoc(view, text) {
 export function content(view) {
   return view.state.doc.toString();
 }
+
+// Expose the editor to static/app.js. Required: the bundle is an IIFE, so
+// without this the functions above are invisible to the page.
+window.pennaEditor = { create, setDoc, content };
