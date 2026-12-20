@@ -28,14 +28,24 @@ pub fn set_remote_url(path: &Path, url: &str) -> Result<(), String> {
     if url.is_empty() {
         return Err("remote URL is empty".to_string());
     }
-    // file:// URLs need the empty-host form (three slashes). `file://host/path`
+    // file: URLs need the empty-host form (three slashes). `file://host/path`
     // is a valid URL meaning host "host", which libgit2 then routes into SSH
-    // handling and fails with an opaque Ssh error.
-    if url.starts_with("file://") && !url.starts_with("file:///") {
+    // handling and fails with an opaque Ssh error; `file:://…` is a typo that
+    // used to slip through.
+    if url.starts_with("file:") && !url.starts_with("file:///") {
         return Err(
-            "file:// URLs need three slashes — use file:///path/to/repo or the plain path /path/to/repo"
+            "file: URLs must use the file:///path/to/repo form (three slashes), or just the plain path"
                 .to_string(),
         );
+    }
+
+    // Reject unknown schemes early instead of letting libgit2 fail obscurely.
+    if let Some(pos) = url.find("://") {
+        const ALLOWED: [&str; 6] = ["http", "https", "git", "ssh", "file", "git+ssh"];
+        let scheme = &url[..pos];
+        if !ALLOWED.contains(&scheme) {
+            return Err(format!("unsupported URL scheme: {scheme}"));
+        }
     }
 
     let plausible =
