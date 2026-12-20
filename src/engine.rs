@@ -6,7 +6,7 @@
 //! markdown including the `# Title` heading — the same single-source-of-truth
 //! content model the GNOME app edits.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use penna_engine::{CreateEntryRequest, PennaEngine, UpdateEntryRequest};
 use serde::Serialize;
@@ -26,6 +26,7 @@ pub struct Entry {
 pub struct Journal {
     engine: PennaEngine,
     session_id: String,
+    path: PathBuf,
 }
 
 impl Journal {
@@ -39,6 +40,7 @@ impl Journal {
         Ok(Self {
             engine,
             session_id: session.session_id,
+            path: path.to_path_buf(),
         })
     }
 
@@ -149,6 +151,46 @@ impl Journal {
     pub fn set_entry_tags(&self, id: &str, tags: &[String]) -> Result<Entry, String> {
         let entry = self.entry(id)?.ok_or_else(|| "Entry not found".to_string())?;
         self.save(id, &entry.content, tags)
+    }
+
+    /// Directory this journal lives in.
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Connects to a different journal directory (the penna-frontend
+    /// "connect a repository" flow). The previous session is closed.
+    pub fn reopen(&mut self, path: &Path) -> Result<(), String> {
+        let _ = self.engine.disconnect_journal(&self.session_id);
+        let session = self
+            .engine
+            .connect_journal(path)
+            .map_err(|e| e.message())?;
+        self.session_id = session.session_id;
+        self.path = path.to_path_buf();
+        Ok(())
+    }
+
+    /// Clones a journal from a remote into `parent_dir` under `directory_name`
+    /// and opens it (the penna-frontend "clone from a server" flow).
+    pub fn clone(
+        &mut self,
+        remote_url: &str,
+        parent_dir: &Path,
+        directory_name: &str,
+    ) -> Result<(), String> {
+        let request = penna_engine::CloneJournalRequest {
+            remote_url: remote_url.to_string(),
+            local_parent_dir: parent_dir.display().to_string(),
+            directory_name: directory_name.to_string(),
+        };
+        let session = self
+            .engine
+            .clone_journal(request)
+            .map_err(|e| e.message())?;
+        self.session_id = session.session_id;
+        self.path = parent_dir.join(directory_name);
+        Ok(())
     }
 
     /// Branch / head / dirty state of the journal repository.

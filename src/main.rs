@@ -20,7 +20,6 @@ use crate::engine::Journal;
 #[derive(Clone)]
 struct AppState {
     journal: Arc<Mutex<Journal>>,
-    journal_path: PathBuf,
     token: Option<Arc<String>>,
 }
 
@@ -48,7 +47,6 @@ async fn main() {
 
     let state = Arc::new(AppState {
         journal: Arc::new(Mutex::new(journal)),
-        journal_path: journal_dir.clone(),
         token,
     });
 
@@ -62,10 +60,9 @@ async fn main() {
         .route("/sync", post(do_sync))
         .route("/settings", get(get_settings))
         .route("/settings/remote", put(set_remote))
-        .layer(axum::middleware::from_fn_with_state(
-            state.clone(),
-            auth,
-        ));
+        .route("/settings/journal", post(connect_journal))
+        .route("/settings/clone", post(clone_journal))
+        .layer(axum::middleware::from_fn_with_state(state.clone(), auth));
 
     let app = Router::new()
         .route("/", get(index))
@@ -170,47 +167,7 @@ where
     .map_err(|message| (StatusCode::INTERNAL_SERVER_ERROR, message))
 }
 
-async fn get_settings(State(state): State<Arc<AppState>>) -> ApiResult<Json<serde_json::Value>> {
-    let (branch, head, dirty) = with_journal(&state, |journal| journal.status())
-        .await
-        .unwrap_or((None, None, false));
-    let remote = repo::remote_url(&state.journal_path)
-        .map_err(|message| (StatusCode::INTERNAL_SERVER_ERROR, message))?;
-
-    Ok(Json(serde_json::json!({
-        "journal": state.journal_path.display().to_string(),
-        "remote": remote,
-        "branch": branch,
-        "head_commit": head,
-        "dirty": dirty,
-    })))
-}
-
-#[derive(Deserialize)]
-struct SetRemoteBody {
-    url: String,
-}
-
-async fn set_remote(
-    State(state): State<Arc<AppState>>,
-    Json(body): Json<SetRemoteBody>,
-) -> ApiResult<Json<serde_json::Value>> {
-    repo::set_remote_url(&state.journal_path, &body.url)
-        .map_err(|message| (StatusCode::BAD_REQUEST, message))?;
-
-    let (branch, head, dirty) = with_journal(&state, |journal| journal.status())
-        .await
-        .unwrap_or((None, None, false));
-
-    Ok(Json(serde_json::json!({
-        "journal": state.journal_path.display().to_string(),
-        "remote": repo::remote_url(&state.journal_path)
-            .map_err(|message| (StatusCode::INTERNAL_SERVER_ERROR, message))?,
-        "branch": branch,
-        "head_commit": head,
-        "dirty": dirty,
-    })))
-}
+// -- entries --
 
 async fn entries(State(state): State<Arc<AppState>>) -> ApiResult<Json<serde_json::Value>> {
     with_journal(&state, |journal| {
@@ -317,4 +274,113 @@ async fn do_sync(State(state): State<Arc<AppState>>) -> ApiResult<Json<serde_jso
     })
     .await
     .map(Json)
+}
+
+// -- settings --
+
+/// The journal directory currently open (the Journal owns the path).
+fn journal_path(state: &Arc<AppState>) -> PathBuf {
+    state
+        .journal
+        .lock()
+        .map(|journal| journal.path().to_path_buf())
+        .unwrap_or_default()
+}
+
+fn settings_json(
+    path: &std::path::Path,
+    branch: Option<String>,
+    head: Option<String>,
+    dirty: bool,
+    remote: Option<String>,
+) -> serde_json::Value {
+    serde_json::json!({
+        "journal": path.display().to_string(),
+        "remote": remote,
+        "branch": branch,
+        "head_commit": head,
+        "dirty": dirty,
+    })
+}
+
+/// Current journal state (path, remote, branch, head, dirty).
+async fn current_settings(state: &Arc<AppState>) -> ApiResult<serde_json::Value> {
+    let (branch, head, dirty) = with_journal(state, |journal| journal.status())
+        .await
+        .unwrap_or((None, None, false));
+    let path = journal_path(state);
+    let remote = repo::remote_url(&path)
+        .map_err(|message| (StatusCode::INTERNAL_SERVER_ERROR, message))?;
+    Ok(settings_json(&path, branch, head, dirty, remote))
+}
+
+async fn get_settings(State(state): State<Arc<AppState>>) -> ApiResult<Json<serde_json::Value>> {
+    Ok(Json(current_settings(&state).await?))
+}
+
+#[derive(Deserialize)]
+struct SetRemoteBody {
+    url: String,
+}
+
+async fn set_remote(
+    State(state): State<Arc<AppState>>,
+    Json(body): Json<SetRemoteBody>,
+) -> ApiResult<Json<serde_json::Value>> {
+    let path = journal_path(&state);
+    repo::set_remote_url(&path, &body.url)
+        .map_err(|message| (StatusCode::BAD_REQUEST, message))?;
+    Ok(Json(current_settings(&state).await?))
+}
+
+#[derive(Deserialize)]
+struct ConnectBody {
+    path: String,
+}
+
+/// Connects to an existing journal directory (penna-frontend parity).
+async fn connect_journal(
+    State(state): State<Arc<AppState>>,
+    Json(body): Json<ConnectBody>,
+) -> ApiResult<Json<serde_json::Value>> {
+    let target = PathBuf::from(body.path.trim());
+    if !target.is_dir() {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            format!("not a directory: {}", target.display()),
+        ));
+    }
+    with_journal(&state, move |journal| journal.reopen(&target)).await?;
+    Ok(Json(current_settings(&state).await?))
+}
+
+#[derive(Deserialize)]
+struct CloneBody {
+    url: String,
+    parent_dir: String,
+    directory_name: String,
+}
+
+/// Clones a journal from a remote and opens it (penna-frontend parity).
+async fn clone_journal(
+    State(state): State<Arc<AppState>>,
+    Json(body): Json<CloneBody>,
+) -> ApiResult<Json<serde_json::Value>> {
+    let parent = PathBuf::from(body.parent_dir.trim());
+    if !parent.is_dir() {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            format!("parent directory does not exist: {}", parent.display()),
+        ));
+    }
+    let name = body.directory_name.trim().to_string();
+    if name.is_empty() {
+        return Err((StatusCode::BAD_REQUEST, "directory name is empty".to_string()));
+    }
+    let url = body.url.trim().to_string();
+    if url.is_empty() {
+        return Err((StatusCode::BAD_REQUEST, "remote URL is empty".to_string()));
+    }
+    with_journal(&state, move |journal| journal.clone(&url, &parent, &name)).await?;
+    Ok(Json(current_settings(&state).await?))
 }

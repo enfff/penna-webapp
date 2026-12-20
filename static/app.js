@@ -297,12 +297,55 @@ async function saveRemote() {
   }
 }
 
+async function connectJournal() {
+  const status = document.querySelector("#connect-status");
+  status.textContent = "Connecting…";
+  try {
+    const settings = await api("/api/settings/journal", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path: document.querySelector("#connect-path").value.trim() }),
+    });
+    document.querySelector("#journal-path").textContent = settings.journal;
+    document.querySelector("#connect-path").value = "";
+    status.textContent = "Connected.";
+    await loadList();
+    show("#list-view");
+  } catch (e) {
+    status.textContent = "Failed: " + e.message;
+  }
+}
+
+async function cloneJournal() {
+  const status = document.querySelector("#clone-status");
+  status.textContent = "Cloning…";
+  try {
+    const settings = await api("/api/settings/clone", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        url: document.querySelector("#clone-url").value.trim(),
+        parent_dir: document.querySelector("#clone-parent").value.trim(),
+        directory_name: document.querySelector("#clone-name").value.trim(),
+      }),
+    });
+    document.querySelector("#journal-path").textContent = settings.journal;
+    status.textContent = "Cloned and connected.";
+    await loadList();
+    show("#list-view");
+  } catch (e) {
+    status.textContent = "Failed: " + e.message;
+  }
+}
+
 async function boot() {
   document.querySelector("#new-btn").addEventListener("click", newNote);
   document.querySelector("#sync-btn").addEventListener("click", doSync);
   document.querySelector("#settings-btn").addEventListener("click", openSettings);
   document.querySelector("#settings-back-btn").addEventListener("click", () => show("#list-view"));
   document.querySelector("#remote-save-btn").addEventListener("click", saveRemote);
+  document.querySelector("#connect-btn").addEventListener("click", connectJournal);
+  document.querySelector("#clone-btn").addEventListener("click", cloneJournal);
   document.querySelector("#viewer-btn").addEventListener("click", () => {
     state.viewerMode = !state.viewerMode;
     localStorage.setItem("penna-viewer", state.viewerMode ? "1" : "");

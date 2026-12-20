@@ -39,8 +39,23 @@
     </header>
     <section class="card">
       <h2>Journal</h2>
-      <p class="muted">The journal directory this server hosts (a plain git repository).</p>
+      <p class="muted">Connected journal:</p>
       <p id="journal-path" class="mono"></p>
+      <label class="field-label">Connect to an existing journal folder</label>
+      <input id="connect-path" placeholder="/home/you/.diario" autocomplete="off">
+      <button id="connect-btn" class="btn">Connect</button>
+      <p id="connect-status" class="muted"></p>
+    </section>
+    <section class="card">
+      <h2>Clone a journal</h2>
+      <p class="muted">Clone a journal from a remote and open it.</p>
+      <input id="clone-url" placeholder="https://user:token@host/owner/repo.git" autocomplete="off">
+      <div class="row">
+        <input id="clone-parent" placeholder="parent directory" autocomplete="off">
+        <input id="clone-name" placeholder="directory name" autocomplete="off">
+      </div>
+      <button id="clone-btn" class="btn">Clone</button>
+      <p id="clone-status" class="muted"></p>
     </section>
     <section class="card">
       <h2>Sync / remote</h2>

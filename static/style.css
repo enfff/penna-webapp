@@ -151,3 +151,7 @@ input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 
 /* viewer mode */
 .btn.viewing { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+.field-label { display: block; font-size: 0.85em; color: var(--fg-dim); margin: 10px 0 4px; }
+.row { display: flex; gap: 8px; }
+.row > input { flex: 1; }

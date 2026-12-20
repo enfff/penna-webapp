@@ -28,6 +28,16 @@ pub fn set_remote_url(path: &Path, url: &str) -> Result<(), String> {
     if url.is_empty() {
         return Err("remote URL is empty".to_string());
     }
+    // file:// URLs need the empty-host form (three slashes). `file://host/path`
+    // is a valid URL meaning host "host", which libgit2 then routes into SSH
+    // handling and fails with an opaque Ssh error.
+    if url.starts_with("file://") && !url.starts_with("file:///") {
+        return Err(
+            "file:// URLs need three slashes — use file:///path/to/repo or the plain path /path/to/repo"
+                .to_string(),
+        );
+    }
+
     let plausible =
         url.contains("://") || url.starts_with("git@") || Path::new(url).is_absolute();
     if !plausible {
