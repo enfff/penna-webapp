@@ -44,7 +44,7 @@
     </section>
     <section class="card">
       <h2>Sync / remote</h2>
-      <p class="muted">The git remote this journal syncs with. For https there is no keyring in a container — embed the token in the URL.</p>
+      <p class="muted">The git remote this journal syncs with. Supported: a local path or <code>file://</code>, <code>git://</code> (LAN daemon), <code>ssh://</code> / <code>git@host:path</code> (keys must be reachable), and <code>https://</code>. For https there is no keyring in a container — embed the token in the URL.</p>
       <input id="remote-input" type="text" placeholder="https://user:token@host/owner/repo.git" autocomplete="off">
       <button id="remote-save-btn" class="btn primary">Save remote</button>
       <p id="remote-status" class="muted"></p>

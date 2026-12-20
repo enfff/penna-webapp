@@ -52,6 +52,8 @@ Then use the ⟳ button (or `POST /api/sync`). Keep the token in the URL only
 if you accept it being readable in the container's git config — otherwise
 use a read-only deploy key over SSH.
 
+**Locally hosted remotes**: a bare repo on the same machine or LAN works — set the remote to a path (`/srv/git/journal.git`, mounted into the container), `file://…`, `git://host/repo.git`, or `ssh://…`/`git@host:repo.git` (SSH keys must be reachable from the container). In Docker, a host-local path must be *mounted* into the container; use the container-side path. The remote repo must already exist (git cannot create it).
+
 **Backups**: the journal is a plain git repository — push it to a remote
 (that *is* the backup), or snapshot the `/data` volume.
 
