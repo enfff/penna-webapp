@@ -155,3 +155,10 @@ input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .field-label { display: block; font-size: 0.85em; color: var(--fg-dim); margin: 10px 0 4px; }
 .row { display: flex; gap: 8px; }
 .row > input { flex: 1; }
+
+select {
+  width: 100%; padding: 9px 12px; margin-bottom: 12px;
+  border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface); color: var(--fg); font: inherit;
+}
+select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }

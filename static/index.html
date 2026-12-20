@@ -58,6 +58,13 @@
       <p id="clone-status" class="muted"></p>
     </section>
     <section class="card">
+      <h2>Date format</h2>
+      <p class="muted">How entry filenames (<code>YYYYMMDDHHmm</code>) are shown in the list.</p>
+      <select id="date-format-preset"></select>
+      <input id="date-format-custom" placeholder="%a %d, %B %Y" autocomplete="off" hidden>
+      <p class="muted">Preview: <span id="date-format-preview" class="mono"></span></p>
+    </section>
+    <section class="card">
       <h2>Sync / remote</h2>
       <p class="muted">The git remote this journal syncs with. Supported: a local path or <code>file://</code>, <code>git://</code> (LAN daemon), <code>ssh://</code> / <code>git@host:path</code> (keys must be reachable), and <code>https://</code>. For https there is no keyring in a container — embed the token in the URL.</p>
       <input id="remote-input" type="text" placeholder="https://user:token@host/owner/repo.git" autocomplete="off">

@@ -13,6 +13,78 @@ const state = {
   viewerMode: false,
 };
 
+// -- entry date formatting (client-side; ids are naive local time) --
+
+const DATE_FORMAT_DEFAULT = "%Y-%m-%d";
+const DATE_FORMAT_PRESETS = [
+  { label: "2025-12-18", value: "%Y-%m-%d" },
+  { label: "18 Dec 2025", value: "%d %b %Y" },
+  { label: "Thu 18, December 2025", value: "%a %d, %B %Y" },
+  { label: "December 18, 2025", value: "%B %d, %Y" },
+  { label: "18/12/2025", value: "%d/%m/%Y" },
+  { label: "12/18/2025", value: "%m/%d/%Y" },
+  { label: "18.12.2025", value: "%d.%m.%Y" },
+];
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const MONTHS_SHORT = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const DAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const DAYS_SHORT = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const SUPPORTED_TOKENS = ["Y","m","d","H","M","a","A","b","B"];
+
+function parseEntryId(id) {
+  const match = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})/.exec(String(id).replace(/\.md$/, ""));
+  if (!match) return null;
+  return {
+    year: Number(match[1]),
+    month: Number(match[2]),
+    day: Number(match[3]),
+    hour: Number(match[4]),
+    minute: Number(match[5]),
+  };
+}
+
+/// Naive formatting: the id encodes local time, so build a UTC date purely to
+/// derive the weekday name and never shift the day.
+function formatDate(id, format) {
+  const time = parseEntryId(id);
+  if (!time) return id;
+  const fmt = format && format.trim() ? format.trim() : DATE_FORMAT_DEFAULT;
+  // Unsupported tokens degrade to the default format, mirroring the GTK app's
+  // fallback instead of rendering garbage.
+  const tokens = fmt.match(/%./g) ?? [];
+  if (tokens.some((token) => !SUPPORTED_TOKENS.includes(token.slice(1)))) {
+    return formatDate(id, DATE_FORMAT_DEFAULT);
+  }
+
+  const date = new Date(Date.UTC(time.year, time.month - 1, time.day, time.hour, time.minute));
+  const weekday = date.getUTCDay();
+  const pad = (value) => String(value).padStart(2, "0");
+
+  return fmt.replace(/%./g, (token) => {
+    switch (token) {
+      case "%Y": return String(time.year).padStart(4, "0");
+      case "%m": return pad(time.month);
+      case "%d": return pad(time.day);
+      case "%H": return pad(time.hour);
+      case "%M": return pad(time.minute);
+      case "%a": return DAYS_SHORT[weekday];
+      case "%A": return DAYS[weekday];
+      case "%b": return MONTHS_SHORT[time.month - 1];
+      case "%B": return MONTHS[time.month - 1];
+      default: return token;
+    }
+  });
+}
+
+function currentDateFormat() {
+  return localStorage.getItem("penna-date-format") || DATE_FORMAT_DEFAULT;
+}
+
+function saveDateFormat(value) {
+  localStorage.setItem("penna-date-format", value);
+  renderList();
+}
+
 function show(sel) {
   for (const v of document.querySelectorAll(".view")) v.classList.add("hidden");
   document.querySelector(sel).classList.remove("hidden");
@@ -44,7 +116,9 @@ function renderList() {
   const visible = state.entries.filter(
     (e) =>
       !q ||
-      e.title.toLowerCase().includes(q) ||
+      (e.title ?? "").toLowerCase().includes(q) ||
+      formatDate(e.id, currentDateFormat()).toLowerCase().includes(q) ||
+      e.id.toLowerCase().includes(q) ||
       e.tags.some((t) => t.toLowerCase().includes(q)),
   );
   for (const e of visible) {
@@ -52,9 +126,13 @@ function renderList() {
     li.className = "note-row";
     li.tabIndex = 0;
 
+    const format = currentDateFormat();
+    const titled = (e.title ?? "").trim();
+    const displayDate = formatDate(e.id, format);
+
     const title = document.createElement("span");
     title.className = "note-title";
-    title.textContent = e.title || e.id;
+    title.textContent = titled || displayDate;
 
     const tags = document.createElement("span");
     tags.className = "note-tags";
@@ -62,7 +140,7 @@ function renderList() {
 
     const meta = document.createElement("span");
     meta.className = "note-meta";
-    meta.textContent = e.updated_at.slice(0, 10);
+    meta.textContent = titled ? displayDate : "";
 
     li.append(title, tags, meta);
     li.addEventListener("click", () => openEntry(e.id));
@@ -77,7 +155,8 @@ function renderList() {
 async function openEntry(id) {
   const e = await api("/api/entries/" + encodeURIComponent(id));
   state.currentId = e.id;
-  document.querySelector("#entry-title").textContent = e.title || e.id;
+  document.querySelector("#entry-title").textContent =
+    (e.title ?? "").trim() || formatDate(e.id, currentDateFormat());
   state.pillTags = e.tags.slice();
   await renderTagPills();
   show("#editor-view");
@@ -119,7 +198,8 @@ async function save() {
     row.updated_at = e.updated_at;
     row.tags = e.tags;
   }
-  document.querySelector("#entry-title").textContent = e.title || e.id;
+  document.querySelector("#entry-title").textContent =
+    (e.title ?? "").trim() || formatDate(e.id, currentDateFormat());
 }
 
 async function newNote() {
@@ -297,6 +377,47 @@ async function saveRemote() {
   }
 }
 
+function initDateFormatCard() {
+  const preset = document.querySelector("#date-format-preset");
+  const custom = document.querySelector("#date-format-custom");
+  const preview = document.querySelector("#date-format-preview");
+
+  for (const item of DATE_FORMAT_PRESETS) {
+    const option = document.createElement("option");
+    option.value = item.value;
+    option.textContent = `${item.label}   (${item.value})`;
+    preset.append(option);
+  }
+  const customOption = document.createElement("option");
+  customOption.value = "__custom";
+  customOption.textContent = "Custom…";
+  preset.append(customOption);
+
+  const current = currentDateFormat();
+  const isPreset = DATE_FORMAT_PRESETS.some((item) => item.value === current);
+  preset.value = isPreset ? current : "__custom";
+  custom.hidden = isPreset;
+  custom.value = isPreset ? "" : current;
+  preview.textContent = formatDate("202512182130", current);
+
+  preset.addEventListener("change", () => {
+    if (preset.value === "__custom") {
+      custom.hidden = false;
+      custom.focus();
+      preview.textContent = formatDate("202512182130", custom.value);
+      return;
+    }
+    custom.hidden = true;
+    custom.value = "";
+    preview.textContent = formatDate("202512182130", preset.value);
+    saveDateFormat(preset.value);
+  });
+  custom.addEventListener("input", () => {
+    preview.textContent = formatDate("202512182130", custom.value);
+    saveDateFormat(custom.value);
+  });
+}
+
 async function connectJournal() {
   const status = document.querySelector("#connect-status");
   status.textContent = "Connecting…";
@@ -345,6 +466,7 @@ async function boot() {
   document.querySelector("#settings-back-btn").addEventListener("click", () => show("#list-view"));
   document.querySelector("#remote-save-btn").addEventListener("click", saveRemote);
   document.querySelector("#connect-btn").addEventListener("click", connectJournal);
+  initDateFormatCard();
   document.querySelector("#clone-btn").addEventListener("click", cloneJournal);
   document.querySelector("#viewer-btn").addEventListener("click", () => {
     state.viewerMode = !state.viewerMode;
