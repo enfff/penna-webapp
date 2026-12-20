@@ -19,6 +19,7 @@ WORKDIR /build
 COPY Cargo.toml Cargo.lock ./
 COPY .cargo/config.toml .cargo/config.toml
 COPY src src
+COPY static static
 COPY vendor vendor
 RUN cargo build --release --offline
 
@@ -39,5 +40,7 @@ ENV PENNA_WEBAPP_ADDR=0.0.0.0:8080
 ENV PENNA_WEBAPP_JOURNAL=/data/journal
 VOLUME /data
 EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s \
+  CMD ["/usr/local/bin/penna-webapp", "--healthcheck"]
 
 ENTRYPOINT ["/usr/local/bin/penna-webapp"]

@@ -35,15 +35,15 @@ browser ──HTML/htmx──▶ axum server ──in-process──▶ penna eng
 - [ ] Styling: Adwaita-inspired, light + dark.
 
 ### Phase 3 — Parity with the GNOME app
-- [ ] Tags: wrapping pills, add/remove (match the GTK dialog's design).
-- [ ] Search.
-- [ ] Sync: pull/push via engine; headless credential strategy (see Open questions).
-- [ ] Conflict flow: marker view + keep-current/keep-incoming/keep-both.
+- [x] Tags: wrapping pills, add/remove (match the GTK dialog's design).
+- [x] Search.
+- [x] Sync: pull/push via engine; remote URL configured on the journal (token via URL), sync button + conflict banner in the UI.
+- [x] Conflict flow: conflicted notes listed after sync; opened in the editor as markers; resolve by editing + saving, then re-sync concludes the merge.
 
 ### Phase 4 — Self-hosting hardening
-- [ ] Optional auth (single token via env; document reverse-proxy TLS).
-- [ ] Healthcheck + multi-arch images (amd64/arm64).
-- [ ] Backup story (the journal is a git repo — push = backup).
+- [x] Optional auth (single token via env; document reverse-proxy TLS).
+- [x] Healthcheck (`--healthcheck` flag + Docker HEALTHCHECK). Multi-arch images: later.
+- [x] Backup story documented (the journal is a git repo — push = backup).
 
 ## Open questions (owner)
 - ~~Auth~~ → **decided**: single shared token via `PENNA_WEBAPP_TOKEN` (same

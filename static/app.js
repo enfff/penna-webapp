@@ -8,6 +8,8 @@ const state = {
   currentId: null,
   cm: null,
   dirty: false,
+  pillTags: [],
+  conflicted: [],
 };
 
 function show(sel) {
@@ -75,7 +77,8 @@ async function openEntry(id) {
   const e = await api("/api/entries/" + encodeURIComponent(id));
   state.currentId = e.id;
   document.querySelector("#entry-title").textContent = e.title || e.id;
-  document.querySelector("#tags-input").value = e.tags.join(", ");
+  state.pillTags = e.tags.slice();
+  await renderTagPills();
   show("#editor-view");
   if (!state.cm) {
     state.cm = window.pennaEditor.create(
@@ -93,11 +96,7 @@ async function openEntry(id) {
 async function save() {
   if (!state.currentId || !state.cm) return;
   const content = state.cm.state.doc.toString();
-  const tags = document
-    .querySelector("#tags-input")
-    .value.split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
+  const tags = state.pillTags;
   const e = await api("/api/entries/" + encodeURIComponent(state.currentId), {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
@@ -133,8 +132,131 @@ function showToken() {
   show("#token-view");
 }
 
+async function doSync() {
+  const status = document.querySelector("#sync-status");
+  status.classList.remove("hidden");
+  status.textContent = "Syncing…";
+  try {
+    const report = await api("/api/sync", { method: "POST" });
+    const bits = [];
+    if (report.status === "up_to_date") bits.push("Journal up to date");
+    else if (report.status === "pulled") bits.push("Journal updated from remote");
+    else if (report.status === "pushed") bits.push("Journal pushed to remote");
+    else if (report.status === "no_remote") bits.push("No remote configured for this journal");
+    else if (report.status === "diverged") {
+      bits.push(`Diverged from remote — ${report.conflicts.length} note(s) need conflict resolution`);
+      state.conflicted = report.conflicts;
+      renderConflictBanner();
+      return;
+    } else bits.push("Sync state: " + report.status);
+    state.conflicted = [];
+    renderConflictBanner();
+    status.textContent = bits.join(" ");
+  } catch (e) {
+    status.textContent = "Sync failed: " + e.message;
+  }
+}
+
+function renderConflictBanner() {
+  const banner = document.querySelector("#conflict-banner");
+  if (!state.conflicted.length) {
+    banner.classList.add("hidden");
+    banner.textContent = "";
+    return;
+  }
+  banner.classList.remove("hidden");
+  banner.textContent = `${state.conflicted.length} note(s) have conflicts to resolve:`;
+  for (const id of state.conflicted) {
+    const link = document.createElement("span");
+    link.className = "conflict-link";
+    link.textContent = id;
+    link.addEventListener("click", () => openEntry(id));
+    banner.append(link);
+  }
+}
+
+// -- tag pills (editor) --
+
+async function renderTagPills() {
+  const container = document.querySelector("#tags-pills");
+  container.textContent = "";
+
+  let allTags = [];
+  try {
+    allTags = await api("/api/tags");
+  } catch { /* keep the editor usable even if the tag list fails */ }
+
+  const attached = state.pillTags;
+  const existing = allTags.filter((t) => !attached.includes(t));
+
+  for (const tag of attached) {
+    container.append(pill(tag, "attached", () => {
+      state.pillTags = state.pillTags.filter((t) => t !== tag);
+      persistTags();
+      renderTagPills();
+    }));
+  }
+
+  // create-new pill: input + plus, dashed outline
+  const addPill = document.createElement("span");
+  addPill.className = "tag-pill tag-pill-new tag-pill-add";
+  const addInput = document.createElement("input");
+  addInput.placeholder = "new tag";
+  const addBtn = document.createElement("button");
+  addBtn.textContent = "+";
+  addBtn.title = "Create tag";
+  const commitAdd = () => {
+    const t = addInput.value.trim();
+    if (t && !state.pillTags.includes(t)) {
+      state.pillTags.push(t);
+      persistTags();
+      renderTagPills();
+    }
+  };
+  addBtn.addEventListener("click", commitAdd);
+  addInput.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter") { ev.preventDefault(); commitAdd(); }
+  });
+  addPill.append(addInput, addBtn);
+  container.append(addPill);
+
+  for (const tag of existing) {
+    container.append(pill(tag, "existing", () => {
+      state.pillTags.push(tag);
+      persistTags();
+      renderTagPills();
+    }));
+  }
+}
+
+function pill(tag, kind, onClick) {
+  const el = document.createElement("span");
+  el.className = "tag-pill tag-pill-" + kind;
+  const label = document.createElement("span");
+  label.className = "pill-label";
+  label.textContent = tag;
+  el.append(label);
+  const btn = document.createElement("button");
+  btn.textContent = kind === "attached" ? "×" : "+";
+  btn.title = kind === "attached" ? "Remove tag from this note" : "Add tag to this note";
+  btn.addEventListener("click", (ev) => { ev.stopPropagation(); onClick(); });
+  el.append(btn);
+  return el;
+}
+
+async function persistTags() {
+  if (!state.currentId || !state.cm) return;
+  const content = state.cm.state.doc.toString();
+  await api("/api/entries/" + encodeURIComponent(state.currentId), {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ content, tags: state.pillTags }),
+  });
+}
+
 async function boot() {
   document.querySelector("#new-btn").addEventListener("click", newNote);
+  document.querySelector("#sync-btn").addEventListener("click", doSync);
   document.querySelector("#back-btn").addEventListener("click", backToList);
   document.querySelector("#save-btn").addEventListener("click", save);
   document.querySelector("#search").addEventListener("input", renderList);

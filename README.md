@@ -33,6 +33,28 @@ docker run --rm -p 8080:8080 -v penna-data:/data penna-webapp
 
 The journal lives at `/data` inside the container — mount a volume there.
 
+## Self-hosting
+
+| Env var | Default | Purpose |
+|---|---|---|
+| `PENNA_WEBAPP_ADDR` | `0.0.0.0:8080` | Listen address |
+| `PENNA_WEBAPP_JOURNAL` | `/data/journal` (Docker) / `journal` (dev) | Journal directory (plain git repo) |
+| `PENNA_WEBAPP_TOKEN` | unset (open) | Shared access token; when set, `/api/*` requires `Authorization: Bearer <token>` |
+
+**Sync with the GNOME app**: point the journal's git remote at the same
+repository your other devices use (one-time setup):
+
+```sh
+docker exec -it <container> sh -c   "git -C /data/journal remote add origin https://<user>:<token>@github.com/<you>/<journal-repo>.git"
+```
+
+Then use the ⟳ button (or `POST /api/sync`). Keep the token in the URL only
+if you accept it being readable in the container's git config — otherwise
+use a read-only deploy key over SSH.
+
+**Backups**: the journal is a plain git repository — push it to a remote
+(that *is* the backup), or snapshot the `/data` volume.
+
 ## License
 
 GPL-3.0-or-later. See [COPYING](COPYING).

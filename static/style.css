@@ -98,3 +98,43 @@ input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 }
 .token-card h1 { font-size: 1.3rem; margin: 0 0 8px; }
 .token-card p { color: var(--fg-dim); }
+
+/* tag pills (editor) */
+.tags-pills {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 4px 0 12px;
+}
+.tag-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  border-radius: 999px; padding: 3px 4px 3px 12px;
+  font-size: 0.9em; user-select: none;
+}
+.tag-pill .pill-label { cursor: default; }
+.tag-pill button {
+  border: none; cursor: pointer;
+  width: 20px; height: 20px; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: color-mix(in srgb, currentColor 18%, transparent);
+  color: inherit; font-size: 0.85em; line-height: 1; padding: 0;
+}
+.tag-pill button:hover { background: color-mix(in srgb, currentColor 32%, transparent); }
+.tag-pill-attached { background: color-mix(in srgb, currentColor 12%, transparent); }
+.tag-pill-existing { border: 1px solid color-mix(in srgb, currentColor 35%, transparent); }
+.tag-pill-new { border: 1px dashed color-mix(in srgb, currentColor 40%, transparent); }
+.tag-pill-add input {
+  border: none; background: transparent; color: inherit;
+  font: inherit; font-size: 0.9em; width: 12ch; outline: none;
+}
+
+/* sync status + conflict banner */
+.sync-status { color: var(--fg-dim); font-size: 0.9em; padding: 2px 0 8px; }
+.banner {
+  background: color-mix(in srgb, #e5a50a 18%, var(--surface));
+  border: 1px solid color-mix(in srgb, #e5a50a 45%, transparent);
+  border-radius: var(--radius); padding: 10px 14px; margin-bottom: 12px;
+  font-size: 0.92em;
+}
+.banner .conflict-link {
+  display: block; margin-top: 6px; cursor: pointer;
+  color: var(--accent); text-decoration: underline;
+}

@@ -10,8 +10,11 @@
   <div id="list-view" class="view">
     <header class="topbar">
       <h1>Diary</h1>
+      <button id="sync-btn" class="btn" title="Sync with remote">⟳</button>
       <button id="new-btn" class="btn" title="New note">＋</button>
     </header>
+    <div id="sync-status" class="sync-status hidden"></div>
+    <div id="conflict-banner" class="banner hidden"></div>
     <input id="search" type="search" placeholder="Search title and tags" autocomplete="off">
     <ul id="notes" class="notes"></ul>
     <div id="empty" class="empty hidden">No notes yet</div>
@@ -21,9 +24,9 @@
     <header class="topbar">
       <button id="back-btn" class="btn" title="Back (Esc)">←</button>
       <span id="entry-title" class="title"></span>
-      <input id="tags-input" class="tags-input" placeholder="tags, comma, separated">
       <button id="save-btn" class="btn primary" title="Save (Ctrl+S)">Save</button>
     </header>
+    <div id="tags-pills" class="tags-pills"></div>
     <div id="editor"></div>
   </div>
 

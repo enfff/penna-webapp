@@ -24,6 +24,13 @@ struct AppState {
 
 #[tokio::main]
 async fn main() {
+    // Docker HEALTHCHECK helper: exits 0 when the journal directory is present.
+    if std::env::args().nth(1).as_deref() == Some("--healthcheck") {
+        let dir = std::env::var("PENNA_WEBAPP_JOURNAL")
+            .unwrap_or_else(|_| "journal".to_string());
+        std::process::exit(if std::path::Path::new(&dir).is_dir() { 0 } else { 1 });
+    }
+
     let addr = std::env::var("PENNA_WEBAPP_ADDR")
         .unwrap_or_else(|_| "0.0.0.0:8080".to_string());
     let journal_dir = PathBuf::from(
