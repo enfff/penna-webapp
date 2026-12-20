@@ -11,6 +11,7 @@
     <header class="topbar">
       <h1>Diary</h1>
       <button id="sync-btn" class="btn" title="Sync with remote">⟳</button>
+      <button id="settings-btn" class="btn" title="Settings">⚙</button>
       <button id="new-btn" class="btn" title="New note">＋</button>
     </header>
     <div id="sync-status" class="sync-status hidden"></div>
@@ -24,10 +25,31 @@
     <header class="topbar">
       <button id="back-btn" class="btn" title="Back (Esc)">←</button>
       <span id="entry-title" class="title"></span>
+      <button id="viewer-btn" class="btn" title="Toggle viewer mode">👁</button>
       <button id="save-btn" class="btn primary" title="Save (Ctrl+S)">Save</button>
     </header>
     <div id="tags-pills" class="tags-pills"></div>
     <div id="editor"></div>
+  </div>
+
+  <div id="settings-view" class="view hidden">
+    <header class="topbar">
+      <button id="settings-back-btn" class="btn" title="Back (Esc)">←</button>
+      <span class="title">Settings</span>
+    </header>
+    <section class="card">
+      <h2>Journal</h2>
+      <p class="muted">The journal directory this server hosts (a plain git repository).</p>
+      <p id="journal-path" class="mono"></p>
+    </section>
+    <section class="card">
+      <h2>Sync / remote</h2>
+      <p class="muted">The git remote this journal syncs with. For https there is no keyring in a container — embed the token in the URL.</p>
+      <input id="remote-input" type="text" placeholder="https://user:token@host/owner/repo.git" autocomplete="off">
+      <button id="remote-save-btn" class="btn primary">Save remote</button>
+      <p id="remote-status" class="muted"></p>
+      <p class="muted">Branch: <span id="settings-branch" class="mono">—</span> · head <span id="settings-head" class="mono">—</span></p>
+    </section>
   </div>
 
   <div id="token-view" class="view hidden">

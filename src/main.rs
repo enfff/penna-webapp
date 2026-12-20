@@ -1,4 +1,5 @@
 mod engine;
+mod repo;
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -19,6 +20,7 @@ use crate::engine::Journal;
 #[derive(Clone)]
 struct AppState {
     journal: Arc<Mutex<Journal>>,
+    journal_path: PathBuf,
     token: Option<Arc<String>>,
 }
 
@@ -46,6 +48,7 @@ async fn main() {
 
     let state = Arc::new(AppState {
         journal: Arc::new(Mutex::new(journal)),
+        journal_path: journal_dir.clone(),
         token,
     });
 
@@ -57,6 +60,8 @@ async fn main() {
         .route("/entries/{id}/tags", put(set_tags))
         .route("/tags", get(tags))
         .route("/sync", post(do_sync))
+        .route("/settings", get(get_settings))
+        .route("/settings/remote", put(set_remote))
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             auth,
@@ -96,14 +101,24 @@ async fn editor_js() -> impl IntoResponse {
 
 fn js(body: &'static str) -> Response {
     (
-        [(axum::http::header::CONTENT_TYPE, "application/javascript")],
+        [
+            (axum::http::header::CONTENT_TYPE, "application/javascript"),
+            (axum::http::header::CACHE_CONTROL, "no-store"),
+        ],
         body,
     )
         .into_response()
 }
 
 fn css(body: &'static str) -> Response {
-    ([(axum::http::header::CONTENT_TYPE, "text/css")], body).into_response()
+    (
+        [
+            (axum::http::header::CONTENT_TYPE, "text/css"),
+            (axum::http::header::CACHE_CONTROL, "no-store"),
+        ],
+        body,
+    )
+        .into_response()
 }
 
 async fn health() -> &'static str {
@@ -153,6 +168,48 @@ where
     .await
     .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("join error: {e}")))?
     .map_err(|message| (StatusCode::INTERNAL_SERVER_ERROR, message))
+}
+
+async fn get_settings(State(state): State<Arc<AppState>>) -> ApiResult<Json<serde_json::Value>> {
+    let (branch, head, dirty) = with_journal(&state, |journal| journal.status())
+        .await
+        .unwrap_or((None, None, false));
+    let remote = repo::remote_url(&state.journal_path)
+        .map_err(|message| (StatusCode::INTERNAL_SERVER_ERROR, message))?;
+
+    Ok(Json(serde_json::json!({
+        "journal": state.journal_path.display().to_string(),
+        "remote": remote,
+        "branch": branch,
+        "head_commit": head,
+        "dirty": dirty,
+    })))
+}
+
+#[derive(Deserialize)]
+struct SetRemoteBody {
+    url: String,
+}
+
+async fn set_remote(
+    State(state): State<Arc<AppState>>,
+    Json(body): Json<SetRemoteBody>,
+) -> ApiResult<Json<serde_json::Value>> {
+    repo::set_remote_url(&state.journal_path, &body.url)
+        .map_err(|message| (StatusCode::BAD_REQUEST, message))?;
+
+    let (branch, head, dirty) = with_journal(&state, |journal| journal.status())
+        .await
+        .unwrap_or((None, None, false));
+
+    Ok(Json(serde_json::json!({
+        "journal": state.journal_path.display().to_string(),
+        "remote": repo::remote_url(&state.journal_path)
+            .map_err(|message| (StatusCode::INTERNAL_SERVER_ERROR, message))?,
+        "branch": branch,
+        "head_commit": head,
+        "dirty": dirty,
+    })))
 }
 
 async fn entries(State(state): State<Arc<AppState>>) -> ApiResult<Json<serde_json::Value>> {

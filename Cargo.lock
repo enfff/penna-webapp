@@ -667,6 +667,7 @@ name = "penna-webapp"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "git2",
  "libdbus-sys",
  "penna-engine",
  "serde",

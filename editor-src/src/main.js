@@ -2,6 +2,7 @@
 // Markers are hidden and text styled live (bold/italic/code rendered,
 // ATX heading markers hidden with the line scaled) — the same styled-
 // source philosophy as the GNOME app's editor.
+import { EditorState, Compartment } from "@codemirror/state";
 import { EditorView, ViewPlugin, Decoration, keymap } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
@@ -77,6 +78,8 @@ const wysiwyg = ViewPlugin.fromClass(
   { decorations: (v) => v.decorations },
 );
 
+const editableCompartment = new Compartment();
+
 export function create(parent, text, onChange) {
   const view = new EditorView({
     doc: text,
@@ -85,6 +88,10 @@ export function create(parent, text, onChange) {
       keymap.of([...defaultKeymap, ...historyKeymap]),
       markdown({ base: markdownLanguage }),
       wysiwyg,
+      editableCompartment.of([
+        EditorState.readOnly.of(false),
+        EditorView.editable.of(true),
+      ]),
       EditorView.lineWrapping,
       EditorView.updateListener.of((update) => {
         if (update.docChanged) onChange(update.state.doc.toString());
@@ -107,6 +114,17 @@ export function content(view) {
   return view.state.doc.toString();
 }
 
+/// Toggles read-only (viewer) mode: the editor stops accepting input but
+/// keeps rendering the styled markdown.
+export function setReadOnly(view, readOnly) {
+  view.dispatch({
+    effects: editableCompartment.reconfigure([
+      EditorState.readOnly.of(readOnly),
+      EditorView.editable.of(!readOnly),
+    ]),
+  });
+}
+
 // Expose the editor to static/app.js. Required: the bundle is an IIFE, so
 // without this the functions above are invisible to the page.
-window.pennaEditor = { create, setDoc, content };
+window.pennaEditor = { create, setDoc, content, setReadOnly };

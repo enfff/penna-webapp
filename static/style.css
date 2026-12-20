@@ -138,3 +138,16 @@ input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
   display: block; margin-top: 6px; cursor: pointer;
   color: var(--accent); text-decoration: underline;
 }
+
+/* settings view */
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px; margin-bottom: 12px;
+}
+.card h2 { font-size: 1rem; margin: 0 0 6px; }
+.card p { margin: 6px 0; }
+.muted { color: var(--fg-dim); }
+.mono { font-family: ui-monospace, monospace; font-size: 0.85em; word-break: break-all; }
+
+/* viewer mode */
+.btn.viewing { background: var(--accent); border-color: var(--accent); color: #fff; }

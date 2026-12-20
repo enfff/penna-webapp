@@ -151,6 +151,15 @@ impl Journal {
         self.save(id, &entry.content, tags)
     }
 
+    /// Branch / head / dirty state of the journal repository.
+    pub fn status(&self) -> Result<(Option<String>, Option<String>, bool), String> {
+        let status = self
+            .engine
+            .journal_status(&self.session_id)
+            .map_err(|e| e.message())?;
+        Ok((status.branch, status.head_commit, status.is_dirty))
+    }
+
     /// Fetch + push + merge against the configured remote (git semantics).
     pub fn sync(&self) -> Result<serde_json::Value, String> {
         let report = self

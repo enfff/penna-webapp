@@ -10,6 +10,7 @@ const state = {
   dirty: false,
   pillTags: [],
   conflicted: [],
+  viewerMode: false,
 };
 
 function show(sel) {
@@ -91,6 +92,15 @@ async function openEntry(id) {
   }
   state.cm.focus();
   state.dirty = false;
+  applyViewerMode();
+}
+
+function applyViewerMode() {
+  const button = document.querySelector("#viewer-btn");
+  if (!state.cm || !button) return;
+  window.pennaEditor.setReadOnly(state.cm, state.viewerMode);
+  button.classList.toggle("viewing", state.viewerMode);
+  button.title = state.viewerMode ? "Exit viewer mode" : "Toggle viewer mode";
 }
 
 async function save() {
@@ -254,9 +264,50 @@ async function persistTags() {
   });
 }
 
+function openSettings() {
+  show("#settings-view");
+  loadSettings();
+}
+
+async function loadSettings() {
+  const settings = await api("/api/settings");
+  document.querySelector("#journal-path").textContent = settings.journal;
+  document.querySelector("#settings-branch").textContent = settings.branch ?? "—";
+  document.querySelector("#settings-head").textContent =
+    (settings.head_commit ?? "").slice(0, 10) || "—";
+  document.querySelector("#remote-input").value = settings.remote ?? "";
+  document.querySelector("#remote-status").textContent = settings.remote
+    ? "Remote configured."
+    : "No remote configured — sync will report no remote.";
+}
+
+async function saveRemote() {
+  const status = document.querySelector("#remote-status");
+  status.textContent = "Saving…";
+  try {
+    const settings = await api("/api/settings/remote", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: document.querySelector("#remote-input").value.trim() }),
+    });
+    document.querySelector("#remote-input").value = settings.remote ?? "";
+    status.textContent = "Remote saved.";
+  } catch (e) {
+    status.textContent = "Failed: " + e.message;
+  }
+}
+
 async function boot() {
   document.querySelector("#new-btn").addEventListener("click", newNote);
   document.querySelector("#sync-btn").addEventListener("click", doSync);
+  document.querySelector("#settings-btn").addEventListener("click", openSettings);
+  document.querySelector("#settings-back-btn").addEventListener("click", () => show("#list-view"));
+  document.querySelector("#remote-save-btn").addEventListener("click", saveRemote);
+  document.querySelector("#viewer-btn").addEventListener("click", () => {
+    state.viewerMode = !state.viewerMode;
+    localStorage.setItem("penna-viewer", state.viewerMode ? "1" : "");
+    applyViewerMode();
+  });
   document.querySelector("#back-btn").addEventListener("click", backToList);
   document.querySelector("#save-btn").addEventListener("click", save);
   document.querySelector("#search").addEventListener("input", renderList);
@@ -271,10 +322,16 @@ async function boot() {
       ev.preventDefault();
       save();
     }
-    if (ev.key === "Escape" && state.currentId !== null) {
-      backToList();
+    if (ev.key === "Escape") {
+      if (state.currentId !== null) backToList();
+      else if (!document.querySelector("#settings-view").classList.contains("hidden")) {
+        show("#list-view");
+      }
     }
   });
+
+  state.viewerMode = localStorage.getItem("penna-viewer") === "1";
+  document.querySelector("#viewer-btn").classList.toggle("viewing", state.viewerMode);
 
   try {
     await loadList();
